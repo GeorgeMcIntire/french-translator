@@ -5,6 +5,7 @@ import pydantic
 import streamlit as st
 from dotenv import load_dotenv
 import langcheck
+import time
 
 import db
 from translator import TranslationResult, stream_translation, translate
@@ -37,7 +38,7 @@ def render(result: TranslationResult) -> None:
                 st.markdown(f"**{alt.text}**")
                 st.caption(alt.note)
 
-    if st.session_state.target == "French" and (result.related_words or result.examples):
+    if st.session_state.target == "French":
         st.markdown("**By register**")
         r = result.registers
         for col, (label, alt) in zip(
@@ -49,7 +50,7 @@ def render(result: TranslationResult) -> None:
                 st.markdown(f"**{alt.text}**")
                 st.caption(alt.note)
 
-    if result.related_words or result.examples:
+    if st.session_state.target == "French" and (result.related_words or result.examples):
         words_tab, examples_tab = st.tabs(["Related words", "Examples"])
         with words_tab:
             for w in result.related_words:
@@ -100,23 +101,27 @@ with col2:
         else:
             client = get_client()
             try:
-                with ThreadPoolExecutor(max_workers=1) as pool:
-                    full = pool.submit(translate, client, text, source, target)
-                    with slot.container(border=True):
-                        quick = st.write_stream(stream_translation(client, text, source, target))
-                        st.caption("Loading corrections and examples...")
-                    result = full.result()
+                t0 = time.perf_counter()
+                with slot.container(border=True):
+                    quick = st.write_stream(stream_translation(client, text, source, target))
+                    st.caption("Loading corrections and examples...")
+                print(f"[translate] quick done {time.perf_counter() - t0:.1f}s", flush=True)
+
+                result = translate(client, text, source, target)
+                print(f"[translate] full done {time.perf_counter() - t0:.1f}s", flush=True)
 
                 result = result.model_copy(update={"translation": quick.strip()})
                 st.session_state.result = result
                 st.session_state.target = target
                 db.save(text, target, result)
+                print("[translate] saved", flush=True)
             except pydantic.ValidationError:
                 st.error("Response was cut off. Try a shorter text.")
             except Exception as e:
                 st.error(f"{type(e).__name__}: {e}")
 
     if "result" in st.session_state:
+        slot.empty()
         with slot.container():
             render(st.session_state.result)
     else:
