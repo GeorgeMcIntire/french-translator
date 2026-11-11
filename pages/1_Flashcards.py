@@ -1,8 +1,10 @@
 import streamlit as st
 
 import db
+from auth import require_password
 
 st.set_page_config(page_title="Flashcards", page_icon="🃏", layout="centered")
+require_password()
 st.title("🃏 Flashcards")
 
 LEVELS = ["All", "A1", "A2", "B1", "B2", "C1", "C2"]

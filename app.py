@@ -6,23 +6,41 @@ import streamlit as st
 from dotenv import load_dotenv
 import langcheck
 import time
-
+from auth import require_password
 import db
 from translator import TranslationResult, stream_translation, translate
+import tts
 
 st.set_page_config(page_title="Translator", page_icon="🇫🇷", layout="wide")
+require_password()
 load_dotenv()
+
 
 
 @st.cache_resource
 def get_client() -> anthropic.Anthropic:
     return anthropic.Anthropic(timeout=45.0, max_retries=1)
 
+@st.cache_resource
+def get_speaker() -> tts.Speaker:
+    return tts.Speaker()
+
+
+def speak_button(text: str, key: str) -> None:
+    if st.button("🔊", key=key, help="Play pronunciation"):
+        try:
+            st.audio(get_speaker().speak(text), format="audio/mp3", autoplay=True)
+        except Exception as e:
+            st.error(f"Audio error: {e}")
+
 
 def render(result: TranslationResult) -> None:
     with st.container(border=True):
         st.caption("French → English" if st.session_state.target == "English" else "English → French")
         st.subheader(result.translation)
+        # Always speak the French side: the translation (EN→FR) or the corrected French input (FR→EN)
+        french_text = result.translation if st.session_state.target == "French" else result.corrected_source
+        speak_button(french_text, "tts_main")
 
     if result.fixes and st.session_state.target == "English":
         with st.container(border=True):
@@ -39,6 +57,7 @@ def render(result: TranslationResult) -> None:
                 st.caption(alt.note)
 
     if st.session_state.target == "French":
+        
         st.markdown("**By register**")
         r = result.registers
         for col, (label, alt) in zip(

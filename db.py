@@ -2,10 +2,12 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 import pydantic
+import os
+
 
 from translator import TranslationResult
 
-DB_PATH = Path(__file__).parent / "translations.db"
+DB_PATH = Path(os.getenv("DB_PATH", Path(__file__).parent / "translations.db"))
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS translations (

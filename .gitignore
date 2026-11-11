@@ -10,3 +10,4 @@ wheels/
 .venv
 .env
 translations.db
+.audio_cache/
