@@ -121,12 +121,15 @@ with col2:
             client = get_client()
             try:
                 t0 = time.perf_counter()
-                with slot.container(border=True):
-                    quick = st.write_stream(stream_translation(client, text, source, target))
-                    st.caption("Loading corrections and examples...")
-                print(f"[translate] quick done {time.perf_counter() - t0:.1f}s", flush=True)
+                with ThreadPoolExecutor(max_workers=1) as executor:
+                    # Start the full structured call now so it runs while the quick translation streams
+                    future = executor.submit(translate, client, text, source, target)
+                    with slot.container(border=True):
+                        quick = st.write_stream(stream_translation(client, text, source, target))
+                        st.caption("Loading corrections and examples...")
+                    print(f"[translate] quick done {time.perf_counter() - t0:.1f}s", flush=True)
 
-                result = translate(client, text, source, target)
+                    result = future.result()
                 print(f"[translate] full done {time.perf_counter() - t0:.1f}s", flush=True)
 
                 result = result.model_copy(update={"translation": quick.strip()})
