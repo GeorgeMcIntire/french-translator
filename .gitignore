@@ -11,3 +11,7 @@ wheels/
 .env
 translations.db
 .audio_cache/
+
+# Third-party datasets (not redistributed)
+french.json
+french-verb-conjugation.csv
